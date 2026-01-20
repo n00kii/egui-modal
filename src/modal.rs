@@ -1,7 +1,8 @@
 use egui::{
     emath::{Align, Align2},
-    epaint::{Color32, Pos2, Rounding},
-    Area, Button, Context, Id, Layout, Response, RichText, Sense, Ui, WidgetText, Window,
+    epaint::{Color32, Pos2},
+    Area, Button, Context, CornerRadius, Frame, Id, Layout, Response, RichText, Sense, Ui,
+    WidgetText, Window,
 };
 
 const ERROR_ICON_COLOR: Color32 = Color32::from_rgb(200, 90, 90);
@@ -222,10 +223,11 @@ pub struct Modal {
     ctx: Context,
     id: Id,
     window_id: Id,
+    custom_frame: Option<Frame>,
 }
 
 fn ui_with_margin<R>(ui: &mut Ui, margin: f32, add_contents: impl FnOnce(&mut Ui) -> R) {
-    egui::Frame::none()
+    egui::Frame::NONE
         .inner_margin(margin)
         .show(ui, |ui| add_contents(ui));
 }
@@ -241,6 +243,7 @@ impl Modal {
             style: ModalStyle::default(),
             ctx: ctx.clone(),
             close_on_outside_click: false,
+            custom_frame: None,
         }
     }
 
@@ -296,6 +299,12 @@ impl Modal {
     /// Change the [`ModalStyle`] of the modal upon creation.
     pub fn with_style(mut self, style: &ModalStyle) -> Self {
         self.style = style.clone();
+        self
+    }
+
+    /// Change the [`Frame`] of the modal upon creation.
+    pub fn with_custom_frame(mut self, frame: Frame) -> Self {
+        self.custom_frame = Some(frame);
         self
     }
 
@@ -476,7 +485,7 @@ impl Modal {
                 .interactable(true)
                 .fixed_pos(Pos2::ZERO)
                 .show(&self.ctx, |ui: &mut Ui| {
-                    let screen_rect = ui.ctx().input(|i| i.screen_rect);
+                    let screen_rect = ui.ctx().input(|i| i.content_rect());
                     let area_response = ui.allocate_response(screen_rect.size(), Sense::click());
                     // let current_focus = area_response.ctx.memory().focus().clone();
                     // let top_layer = area_response.ctx.memory().layer_ids().last();
@@ -489,8 +498,11 @@ impl Modal {
                             self.close();
                         }
                     }
-                    ui.painter()
-                        .rect_filled(screen_rect, Rounding::ZERO, self.style.overlay_color);
+                    ui.painter().rect_filled(
+                        screen_rect,
+                        CornerRadius::ZERO,
+                        self.style.overlay_color,
+                    );
                 });
 
             ctx_clone.move_to_top(area_resp.response.layer_id);
@@ -513,6 +525,10 @@ impl Modal {
                 .title_bar(false)
                 .anchor(Align2::CENTER_CENTER, [0., 0.])
                 .resizable(false);
+
+            if let Some(frame) = self.custom_frame {
+                window = window.frame(frame);
+            }
 
             let recalculating_height =
                 self.style.default_height.is_some() && modal_state.last_frame_height.is_none();
@@ -564,7 +580,7 @@ impl Modal {
     pub fn dialog(&self) -> DialogBuilder {
         DialogBuilder {
             data: DialogData::default(),
-            modal_id: self.id.clone(),
+            modal_id: self.id,
             ctx: self.ctx.clone(),
         }
     }
