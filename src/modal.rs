@@ -1,6 +1,6 @@
 use egui::{
     emath::{Align, Align2},
-    epaint::{Color32, Pos2, Rounding},
+    epaint::{Color32, CornerRadius, Pos2},
     Area, Button, Context, Id, Layout, Response, RichText, Sense, Ui, WidgetText, Window,
 };
 
@@ -145,7 +145,7 @@ impl ModalState {
         ctx.data_mut(|d| d.get_temp(id).unwrap_or_default())
     }
     fn save(self, ctx: &Context, id: Id) {
-        ctx.data_mut(|d| d.insert_temp(id, self))
+        ctx.data_mut(|d| d.insert_temp(id, self));
     }
 }
 
@@ -225,7 +225,7 @@ pub struct Modal {
 }
 
 fn ui_with_margin<R>(ui: &mut Ui, margin: f32, add_contents: impl FnOnce(&mut Ui) -> R) {
-    egui::Frame::none()
+    egui::Frame::NONE
         .inner_margin(margin)
         .show(ui, |ui| add_contents(ui));
 }
@@ -476,7 +476,7 @@ impl Modal {
                 .interactable(true)
                 .fixed_pos(Pos2::ZERO)
                 .show(&self.ctx, |ui: &mut Ui| {
-                    let screen_rect = ui.ctx().input(|i| i.screen_rect);
+                    let screen_rect = ui.ctx().input(|i| i.content_rect());
                     let area_response = ui.allocate_response(screen_rect.size(), Sense::click());
                     // let current_focus = area_response.ctx.memory().focus().clone();
                     // let top_layer = area_response.ctx.memory().layer_ids().last();
@@ -489,8 +489,11 @@ impl Modal {
                             self.close();
                         }
                     }
-                    ui.painter()
-                        .rect_filled(screen_rect, Rounding::ZERO, self.style.overlay_color);
+                    ui.painter().rect_filled(
+                        screen_rect,
+                        CornerRadius::ZERO,
+                        self.style.overlay_color,
+                    );
                 });
 
             ctx_clone.move_to_top(area_resp.response.layer_id);
@@ -564,7 +567,7 @@ impl Modal {
     pub fn dialog(&self) -> DialogBuilder {
         DialogBuilder {
             data: DialogData::default(),
-            modal_id: self.id.clone(),
+            modal_id: self.id,
             ctx: self.ctx.clone(),
         }
     }
@@ -579,18 +582,17 @@ impl Modal {
                 if let Some(title) = modal_data.title {
                     self.title(ui, title)
                 }
-                self.frame(ui, |ui| {
-                    if modal_data.body.is_none() {
-                        if let Some(icon) = modal_data.icon {
-                            self.icon(ui, icon)
-                        }
-                    } else if modal_data.icon.is_none() {
-                        if let Some(body) = modal_data.body {
-                            self.body(ui, body)
-                        }
-                    } else if modal_data.icon.is_some() && modal_data.icon.is_some() {
-                        self.body_and_icon(ui, modal_data.body.unwrap(), modal_data.icon.unwrap())
+                self.frame(ui, |ui| match (modal_data.body, modal_data.icon) {
+                    (None, Some(icon)) => {
+                        self.icon(ui, icon);
                     }
+                    (Some(body), None) => {
+                        self.body(ui, body);
+                    }
+                    (Some(body), Some(icon)) => {
+                        self.body_and_icon(ui, body, icon);
+                    }
+                    (None, None) => (),
                 });
                 self.buttons(ui, |ui| {
                     ui.with_layout(Layout::top_down_justified(Align::Center), |ui| {
